@@ -1,0 +1,11 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: LLMRequestChaos
+metadata:
+  name: llmd-empty-input-test
+  namespace: llm-d
+spec:
+  action: empty-input
+  target: llm-d-inference-svc
+  port: 8000
+  model: "meta-llama/Llama-3-8B-Instruct"
+  duration: "1m"

@@ -1,0 +1,11 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: LLMRequestChaos
+metadata:
+  name: llmd-multimodal-test
+  namespace: llm-d
+spec:
+  action: multimodal-fuzz
+  target: llm-d-inference-svc
+  port: 8000
+  model: "llava-hf/llava-1.5-7b-hf"
+  duration: "2m"

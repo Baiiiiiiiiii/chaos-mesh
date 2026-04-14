@@ -39,6 +39,7 @@ const (
 	TypeIOChaos TemplateType = "IOChaos"
 	TypeJVMChaos TemplateType = "JVMChaos"
 	TypeKernelChaos TemplateType = "KernelChaos"
+	TypeLLMRequestChaos TemplateType = "LLMRequestChaos"
 	TypeNetworkChaos TemplateType = "NetworkChaos"
 	TypePhysicalMachineChaos TemplateType = "PhysicalMachineChaos"
 	TypePodChaos TemplateType = "PodChaos"
@@ -58,6 +59,7 @@ var allChaosTemplateType = []TemplateType{
 	TypeIOChaos,
 	TypeJVMChaos,
 	TypeKernelChaos,
+	TypeLLMRequestChaos,
 	TypeNetworkChaos,
 	TypePhysicalMachineChaos,
 	TypePodChaos,
@@ -85,6 +87,8 @@ type EmbedChaos struct {
 	JVMChaos *JVMChaosSpec `json:"jvmChaos,omitempty"`
 	// +optional
 	KernelChaos *KernelChaosSpec `json:"kernelChaos,omitempty"`
+	// +optional
+	LLMRequestChaos *LLMRequestChaosSpec `json:"llmrequestChaos,omitempty"`
 	// +optional
 	NetworkChaos *NetworkChaosSpec `json:"networkChaos,omitempty"`
 	// +optional
@@ -135,6 +139,10 @@ func (it *EmbedChaos) SpawnNewObject(templateType TemplateType) (GenericChaos, e
 	case TypeKernelChaos:
 		result := KernelChaos{}
 		result.Spec = *it.KernelChaos
+		return &result, nil
+	case TypeLLMRequestChaos:
+		result := LLMRequestChaos{}
+		result.Spec = *it.LLMRequestChaos
 		return &result, nil
 	case TypeNetworkChaos:
 		result := NetworkChaos{}
@@ -191,6 +199,9 @@ func (it *EmbedChaos) RestoreChaosSpec(root interface{}) error {
 	case *KernelChaos:
 		*it.KernelChaos = chaos.Spec
 		return nil
+	case *LLMRequestChaos:
+		*it.LLMRequestChaos = chaos.Spec
+		return nil
 	case *NetworkChaos:
 		*it.NetworkChaos = chaos.Spec
 		return nil
@@ -240,6 +251,9 @@ func (it *EmbedChaos) SpawnNewList(templateType TemplateType) (GenericChaosList,
 		return &result, nil
 	case TypeKernelChaos:
 		result := KernelChaosList{}
+		return &result, nil
+	case TypeLLMRequestChaos:
+		result := LLMRequestChaosList{}
 		return &result, nil
 	case TypeNetworkChaos:
 		result := NetworkChaosList{}
@@ -327,6 +341,14 @@ func (in *JVMChaosList) GetItems() []GenericChaos {
 	return result
 }
 func (in *KernelChaosList) GetItems() []GenericChaos {
+	var result []GenericChaos
+	for _, item := range in.Items {
+		item := item
+		result = append(result, &item)
+	}
+	return result
+}
+func (in *LLMRequestChaosList) GetItems() []GenericChaos {
 	var result []GenericChaos
 	for _, item := range in.Items {
 		item := item

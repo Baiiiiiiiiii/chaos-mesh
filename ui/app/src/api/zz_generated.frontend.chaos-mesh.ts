@@ -10,6 +10,7 @@ const mapping = new Map<ExperimentKind, string>([
   ['IOChaos', 'ioChaos'],
   ['JVMChaos', 'jvmChaos'],
   ['KernelChaos', 'kernelChaos'],
+  ['LLMRequestChaos', 'llmrequestChaos'],
   ['NetworkChaos', 'networkChaos'],
   ['PhysicalMachineChaos', 'physicalmachineChaos'],
   ['PodChaos', 'podChaos'],

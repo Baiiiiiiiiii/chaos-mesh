@@ -1,0 +1,13 @@
+# LLMRequestChaos for namespace llm-d-tinyllama: use the Gateway Service (same path as clients).
+# See also empty-input-gateway-path.yaml (identical target pattern).
+apiVersion: chaos-mesh.org/v1alpha1
+kind: LLMRequestChaos
+metadata:
+  name: llmd-empty-input-test
+  namespace: llm-d-tinyllama
+spec:
+  action: empty-input
+  target: infra-inference-scheduling-inference-gateway-istio.llm-d-tinyllama.svc
+  port: 80
+  model: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+  duration: "2m"

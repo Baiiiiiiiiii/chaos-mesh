@@ -1535,6 +1535,56 @@ spec:
                       - mode
                       - selector
                       type: object
+                    llmrequestChaos:
+                      description: LLMRequestChaosSpec is the content of the specification
+                        for an LLMRequestChaos
+                      properties:
+                        action:
+                          description: Action defines the adversarial request type.
+                          enum:
+                          - unicode-edge-case
+                          - malformed-prompt
+                          - multimodal-fuzz
+                          - format-stress
+                          - max-length-input
+                          - empty-input
+                          type: string
+                        duration:
+                          description: Duration represents the duration of the chaos
+                            action.
+                          type: string
+                        model:
+                          description: Model is the model name to include in the request
+                            payload (e.g. "meta-llama/Llama-3-8B-Instruct").
+                          type: string
+                        params:
+                          additionalProperties:
+                            type: string
+                          description: 'Params holds action-specific parameters (e.g.
+                            {"max_tokens": "100000"} for max-length-input).'
+                          type: object
+                        port:
+                          default: 8000
+                          description: Port is the port of the LLM inference service.
+                          format: int32
+                          type: integer
+                        rate:
+                          default: 0
+                          description: Rate is the number of adversarial requests
+                            per second. 0 means send once (one-shot).
+                          type: integer
+                        remoteCluster:
+                          description: RemoteCluster represents the remote cluster
+                            where the chaos will be deployed
+                          type: string
+                        target:
+                          description: Target is the Kubernetes service name or IP
+                            of the LLM inference endpoint.
+                          type: string
+                      required:
+                      - action
+                      - target
+                      type: object
                     name:
                       type: string
                     networkChaos:
@@ -4574,6 +4624,57 @@ spec:
                           - failKernRequest
                           - mode
                           - selector
+                          type: object
+                        llmrequestChaos:
+                          description: LLMRequestChaosSpec is the content of the specification
+                            for an LLMRequestChaos
+                          properties:
+                            action:
+                              description: Action defines the adversarial request
+                                type.
+                              enum:
+                              - unicode-edge-case
+                              - malformed-prompt
+                              - multimodal-fuzz
+                              - format-stress
+                              - max-length-input
+                              - empty-input
+                              type: string
+                            duration:
+                              description: Duration represents the duration of the
+                                chaos action.
+                              type: string
+                            model:
+                              description: Model is the model name to include in the
+                                request payload (e.g. "meta-llama/Llama-3-8B-Instruct").
+                              type: string
+                            params:
+                              additionalProperties:
+                                type: string
+                              description: 'Params holds action-specific parameters
+                                (e.g. {"max_tokens": "100000"} for max-length-input).'
+                              type: object
+                            port:
+                              default: 8000
+                              description: Port is the port of the LLM inference service.
+                              format: int32
+                              type: integer
+                            rate:
+                              default: 0
+                              description: Rate is the number of adversarial requests
+                                per second. 0 means send once (one-shot).
+                              type: integer
+                            remoteCluster:
+                              description: RemoteCluster represents the remote cluster
+                                where the chaos will be deployed
+                              type: string
+                            target:
+                              description: Target is the Kubernetes service name or
+                                IP of the LLM inference endpoint.
+                              type: string
+                          required:
+                          - action
+                          - target
                           type: object
                         networkChaos:
                           description: NetworkChaosSpec defines the desired state

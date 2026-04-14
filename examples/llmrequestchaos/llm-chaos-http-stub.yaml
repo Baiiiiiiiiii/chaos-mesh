@@ -1,0 +1,61 @@
+# Minimal OpenAI-compatible stub on :8000 for validating LLMRequestChaos when vLLM
+# is unavailable. With default deploy (public vLLM CPU image + IfNotPresent) this should not be needed.
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-chaos-test
+  namespace: llm-d-tinyllama
+spec:
+  selector:
+    app: llm-chaos-test-stub
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-chaos-test-stub
+  namespace: llm-d-tinyllama
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: llm-chaos-test-stub
+  template:
+    metadata:
+      labels:
+        app: llm-chaos-test-stub
+    spec:
+      containers:
+        - name: stub
+          image: python:3.12-alpine
+          ports:
+            - containerPort: 8000
+          command:
+            - python
+            - -c
+            - |
+              from http.server import HTTPServer, BaseHTTPRequestHandler
+              class H(BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      if self.path in ('/health', '/v1/models'):
+                          self.send_response(200)
+                          self.send_header('Content-Type','application/json')
+                          self.end_headers()
+                          self.wfile.write(b'{"data":[]}')
+                      else:
+                          self.send_response(404)
+                          self.end_headers()
+                  def do_POST(self):
+                      if self.path.startswith('/v1/chat/completions'):
+                          self.send_response(200)
+                          self.send_header('Content-Type','application/json')
+                          self.end_headers()
+                          self.wfile.write(b'{"id":"stub","object":"chat.completion","choices":[]}')
+                      else:
+                          self.send_response(404)
+                          self.end_headers()
+                  def log_message(self, *args): pass
+              HTTPServer(('0.0.0.0', 8000), H).serve_forever()

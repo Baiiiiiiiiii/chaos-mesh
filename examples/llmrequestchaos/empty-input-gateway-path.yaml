@@ -1,0 +1,19 @@
+# LLMRequestChaos via the full mesh path (same as setup script footer):
+#   Client → Gateway → InferencePool → EPP → Prefill/Decode
+#
+# The controller POSTs from chaos-mesh to the Istio Gateway Service (port 80).
+# Use FQDN so DNS resolves from the chaos-controller-manager pods.
+#
+# Requires: HTTPRoute parent Gateway infra-inference-scheduling-inference-gateway,
+# InferencePool gaie-inference-scheduling, EPP + vLLM pods healthy.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: LLMRequestChaos
+metadata:
+  name: llmd-empty-input-gateway-path
+  namespace: llm-d-tinyllama
+spec:
+  action: empty-input
+  target: infra-inference-scheduling-inference-gateway-istio.llm-d-tinyllama.svc
+  port: 80
+  model: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+  duration: "3m"

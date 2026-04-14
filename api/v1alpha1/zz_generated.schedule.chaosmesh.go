@@ -33,6 +33,7 @@ const (
 	ScheduleTypeIOChaos ScheduleTemplateType = "IOChaos"
 	ScheduleTypeJVMChaos ScheduleTemplateType = "JVMChaos"
 	ScheduleTypeKernelChaos ScheduleTemplateType = "KernelChaos"
+	ScheduleTypeLLMRequestChaos ScheduleTemplateType = "LLMRequestChaos"
 	ScheduleTypeNetworkChaos ScheduleTemplateType = "NetworkChaos"
 	ScheduleTypePhysicalMachineChaos ScheduleTemplateType = "PhysicalMachineChaos"
 	ScheduleTypePodChaos ScheduleTemplateType = "PodChaos"
@@ -52,6 +53,7 @@ var allScheduleTemplateType = []ScheduleTemplateType{
 	ScheduleTypeIOChaos,
 	ScheduleTypeJVMChaos,
 	ScheduleTypeKernelChaos,
+	ScheduleTypeLLMRequestChaos,
 	ScheduleTypeNetworkChaos,
 	ScheduleTypePhysicalMachineChaos,
 	ScheduleTypePodChaos,
@@ -98,6 +100,10 @@ func (it *ScheduleItem) SpawnNewObject(templateType ScheduleTemplateType) (Gener
 	case ScheduleTypeKernelChaos:
 		result := KernelChaos{}
 		result.Spec = *it.KernelChaos
+		return &result, nil
+	case ScheduleTypeLLMRequestChaos:
+		result := LLMRequestChaos{}
+		result.Spec = *it.LLMRequestChaos
 		return &result, nil
 	case ScheduleTypeNetworkChaos:
 		result := NetworkChaos{}
@@ -157,6 +163,9 @@ func (it *ScheduleItem) RestoreChaosSpec(root interface{}) error {
 		return nil
 	case *KernelChaos:
 		*it.KernelChaos = chaos.Spec
+		return nil
+	case *LLMRequestChaos:
+		*it.LLMRequestChaos = chaos.Spec
 		return nil
 	case *NetworkChaos:
 		*it.NetworkChaos = chaos.Spec

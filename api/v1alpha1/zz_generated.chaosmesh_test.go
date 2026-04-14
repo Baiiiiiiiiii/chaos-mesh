@@ -592,6 +592,69 @@ func TestKernelChaosListChaos(t *testing.T) {
 	chaos.ListChaos()
 }
 
+func TestLLMRequestChaosIsDeleted(t *testing.T) {
+	g := NewGomegaWithT(t)
+
+	chaos := &LLMRequestChaos{}
+	err := faker.FakeData(chaos)
+
+	g.Expect(err).To(BeNil())
+
+	chaos.IsDeleted()
+}
+
+func TestLLMRequestChaosIsIsPaused(t *testing.T) {
+	g := NewGomegaWithT(t)
+
+	chaos := &LLMRequestChaos{}
+	err := faker.FakeData(chaos)
+
+	g.Expect(err).To(BeNil())
+
+	chaos.IsPaused()
+}
+
+func TestLLMRequestChaosGetDuration(t *testing.T) {
+	g := NewGomegaWithT(t)
+
+	chaos := &LLMRequestChaos{}
+	err := faker.FakeData(chaos)
+
+	g.Expect(err).To(BeNil())
+
+	chaos.Spec.GetDuration()
+}
+
+func TestLLMRequestChaosGetStatus(t *testing.T) {
+	g := NewGomegaWithT(t)
+
+	chaos := &LLMRequestChaos{}
+	err := faker.FakeData(chaos)
+
+	g.Expect(err).To(BeNil())
+
+	chaos.GetStatus()
+}
+
+func TestLLMRequestChaosGetSpecAndMetaString(t *testing.T) {
+	g := NewGomegaWithT(t)
+	chaos := &LLMRequestChaos{}
+	err := faker.FakeData(chaos)
+	g.Expect(err).To(BeNil())
+	chaos.GetSpecAndMetaString()
+}
+
+func TestLLMRequestChaosListChaos(t *testing.T) {
+	g := NewGomegaWithT(t)
+
+	chaos := &LLMRequestChaosList{}
+	err := faker.FakeData(chaos)
+
+	g.Expect(err).To(BeNil())
+
+	chaos.ListChaos()
+}
+
 func TestNetworkChaosIsDeleted(t *testing.T) {
 	g := NewGomegaWithT(t)
 

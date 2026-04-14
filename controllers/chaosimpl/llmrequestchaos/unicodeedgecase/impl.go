@@ -55,7 +55,7 @@ func (impl *Impl) Apply(ctx context.Context, index int, records []*v1alpha1.Reco
 		"\u200b\u200c\u200d\ufeff",                                                 // zero-width chars (ZWJ, ZWNJ, BOM)
 		"\U0001f468\u200d\U0001f469\u200d\U0001f467\u200d\U0001f466",               // family emoji (ZWJ sequence)
 		"test\x00null\x01control\x02chars",                                         // control characters
-		"\ud800\udc00",                                                              // surrogate pair edge case
+		"\xed\xa0\x80", // invalid UTF-8 (surrogate range as raw bytes)
 		"A\u0308\u0301",                                                             // combining diacritical marks
 		"\u202eRTL override\u202c",                                                  // RTL override
 		"\u169b\u1688\u1691\u168b\u169c",                                            // Ogham (rare script)

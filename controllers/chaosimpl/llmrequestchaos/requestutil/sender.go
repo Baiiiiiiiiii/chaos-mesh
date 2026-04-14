@@ -29,6 +29,10 @@ import (
 	"github.com/chaos-mesh/chaos-mesh/api/v1alpha1"
 )
 
+// AdversarialHTTPClientTimeout is the HTTP client timeout for POST /v1/chat/completions.
+// Traffic via Gateway → InferencePool → EPP → CPU vLLM often exceeds 30s; keep this high enough for slow completions.
+const AdversarialHTTPClientTimeout = 300 * time.Second
+
 // ChatMessage represents an OpenAI chat message.
 type ChatMessage struct {
 	Role    string      `json:"role"`
@@ -75,14 +79,19 @@ type Result struct {
 
 // SendRequest sends a single HTTP POST with the given raw body bytes to the endpoint.
 func SendRequest(ctx context.Context, endpoint string, body []byte, log logr.Logger) Result {
+	if err := ctx.Err(); err != nil {
+		return Result{Err: err}
+	}
 	start := time.Now()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	// Detach from parent ctx so reconciliation / API deadlines do not cancel a long LLM completion before AdversarialHTTPClientTimeout.
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return Result{Err: err}
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	// Use a dedicated client timeout (not the reconciler context): Apply() may run under short controller budgets.
+	client := &http.Client{Timeout: AdversarialHTTPClientTimeout}
 	resp, err := client.Do(req)
 	latency := time.Since(start)
 	if err != nil {

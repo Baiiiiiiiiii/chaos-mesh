@@ -89,13 +89,15 @@ func (impl *Impl) Apply(ctx context.Context, index int, records []*v1alpha1.Reco
 	data, _ = json.Marshal(req3)
 	payloads = append(payloads, data)
 
+	stream := chaos.Spec.Params["stream"] == "true"
 	impl.Log.Info("injecting max length input requests",
 		"endpoint", endpoint,
 		"payloadCount", len(payloads),
 		"repetitions", repetitions,
+		"stream", stream,
 	)
 
-	requestutil.SendPayloads(ctx, endpoint, payloads, impl.Log)
+	requestutil.SendPayloadsWithMode(ctx, endpoint, payloads, stream, impl.Log)
 	return v1alpha1.Injected, nil
 }
 

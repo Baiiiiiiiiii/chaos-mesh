@@ -69,12 +69,14 @@ func (impl *Impl) Apply(ctx context.Context, index int, records []*v1alpha1.Reco
 		[]byte(fmt.Sprintf(`{"model":"%s","messages":[{"role":"user","content":"hi"}],"n":-1}`, model)),
 	}
 
+	stream := chaos.Spec.Params["stream"] == "true"
 	impl.Log.Info("injecting malformed prompt requests",
 		"endpoint", endpoint,
 		"payloadCount", len(payloads),
+		"stream", stream,
 	)
 
-	requestutil.SendPayloads(ctx, endpoint, payloads, impl.Log)
+	requestutil.SendPayloadsWithMode(ctx, endpoint, payloads, stream, impl.Log)
 	return v1alpha1.Injected, nil
 }
 

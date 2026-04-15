@@ -16,12 +16,14 @@
 package requestutil
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-logr/logr"
@@ -69,12 +71,23 @@ func (r ChatRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal(m)
 }
 
-// Result captures the outcome of one adversarial request.
+// Result captures the outcome of one adversarial request (non-streaming).
 type Result struct {
 	StatusCode   int
 	ResponseBody string
 	Latency      time.Duration
 	Err          error
+}
+
+// StreamingResult captures per-token timing from a streaming SSE response.
+type StreamingResult struct {
+	StatusCode   int
+	TTFT         time.Duration // Time to First Token: request start → first content chunk
+	TPOT         time.Duration // Time Per Output Token: average inter-chunk interval (excluding first)
+	OutputTokens int           // Number of SSE data chunks with content (approximates output tokens)
+	TotalLatency time.Duration // Request start → final chunk / stream close
+	Err          error
+	ErrorBody    string // Non-empty when StatusCode != 200 (error response body)
 }
 
 // SendRequest sends a single HTTP POST with the given raw body bytes to the endpoint.
@@ -114,8 +127,174 @@ func SendRequest(ctx context.Context, endpoint string, body []byte, log logr.Log
 	}
 }
 
+// SendStreamingRequest sends an HTTP POST and parses the SSE stream to measure TTFT and TPOT.
+// The body must already contain "stream": true (or this function injects it).
+func SendStreamingRequest(ctx context.Context, endpoint string, body []byte, log logr.Logger) StreamingResult {
+	if err := ctx.Err(); err != nil {
+		return StreamingResult{Err: err}
+	}
+
+	// Inject "stream": true into the JSON body if not already present.
+	body = injectStreamFlag(body)
+
+	start := time.Now()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return StreamingResult{Err: err}
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{Timeout: AdversarialHTTPClientTimeout}
+	resp, err := client.Do(req)
+	if err != nil {
+		lat := time.Since(start)
+		log.Info("streaming request failed", "endpoint", endpoint, "error", err, "latency", lat)
+		return StreamingResult{Err: err, TotalLatency: lat}
+	}
+	defer resp.Body.Close()
+
+	// If non-200, the response is not SSE — read as error body.
+	if resp.StatusCode != http.StatusOK {
+		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		lat := time.Since(start)
+		log.Info("streaming request error",
+			"endpoint", endpoint,
+			"statusCode", resp.StatusCode,
+			"latency", lat,
+			"responsePreview", truncate(string(errBody), 200),
+		)
+		return StreamingResult{
+			StatusCode:   resp.StatusCode,
+			TotalLatency: lat,
+			ErrorBody:    string(errBody),
+		}
+	}
+
+	// Parse SSE stream: each "data: {...}" line with a non-empty delta.content is one output token.
+	scanner := bufio.NewScanner(resp.Body)
+	scanner.Buffer(make([]byte, 64*1024), 256*1024)
+
+	var ttft time.Duration
+	var lastChunkTime time.Time
+	var interChunkSum time.Duration
+	outputTokens := 0
+
+	for scanner.Scan() {
+		line := scanner.Text()
+		if !strings.HasPrefix(line, "data: ") {
+			continue
+		}
+		payload := strings.TrimPrefix(line, "data: ")
+		if payload == "[DONE]" {
+			break
+		}
+
+		// Parse the SSE chunk to check for content.
+		var chunk struct {
+			Choices []struct {
+				Delta struct {
+					Content string `json:"content"`
+				} `json:"delta"`
+			} `json:"choices"`
+		}
+		if json.Unmarshal([]byte(payload), &chunk) != nil {
+			continue
+		}
+		// Skip chunks with no content (e.g., role-only first chunk).
+		if len(chunk.Choices) == 0 || chunk.Choices[0].Delta.Content == "" {
+			continue
+		}
+
+		now := time.Now()
+		outputTokens++
+
+		if outputTokens == 1 {
+			ttft = now.Sub(start)
+			lastChunkTime = now
+		} else {
+			interChunkSum += now.Sub(lastChunkTime)
+			lastChunkTime = now
+		}
+	}
+
+	totalLatency := time.Since(start)
+
+	var tpot time.Duration
+	if outputTokens > 1 {
+		tpot = interChunkSum / time.Duration(outputTokens-1)
+	}
+
+	log.Info("streaming request completed",
+		"endpoint", endpoint,
+		"statusCode", resp.StatusCode,
+		"ttft", ttft,
+		"tpot", tpot,
+		"outputTokens", outputTokens,
+		"totalLatency", totalLatency,
+	)
+
+	return StreamingResult{
+		StatusCode:   resp.StatusCode,
+		TTFT:         ttft,
+		TPOT:         tpot,
+		OutputTokens: outputTokens,
+		TotalLatency: totalLatency,
+	}
+}
+
+// injectStreamFlag adds "stream": true to a JSON body if not already present.
+func injectStreamFlag(body []byte) []byte {
+	var m map[string]interface{}
+	if json.Unmarshal(body, &m) != nil {
+		return body // not valid JSON; return as-is (will likely fail server-side)
+	}
+	if _, ok := m["stream"]; ok {
+		return body // already has stream field
+	}
+	m["stream"] = true
+	out, err := json.Marshal(m)
+	if err != nil {
+		return body
+	}
+	return out
+}
+
 // SendPayloads sends multiple payloads sequentially to the endpoint.
+// If stream is true, uses streaming mode and logs TTFT/TPOT per payload.
 func SendPayloads(ctx context.Context, endpoint string, payloads [][]byte, log logr.Logger) []Result {
+	return SendPayloadsWithMode(ctx, endpoint, payloads, false, log)
+}
+
+// SendPayloadsStreaming sends multiple payloads in streaming mode and returns StreamingResults.
+func SendPayloadsStreaming(ctx context.Context, endpoint string, payloads [][]byte, log logr.Logger) []StreamingResult {
+	results := make([]StreamingResult, 0, len(payloads))
+	for i, payload := range payloads {
+		log.Info("sending streaming adversarial payload", "index", i, "size", len(payload))
+		r := SendStreamingRequest(ctx, endpoint, payload, log)
+		results = append(results, r)
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return results
+}
+
+// SendPayloadsWithMode sends payloads in either streaming or non-streaming mode.
+func SendPayloadsWithMode(ctx context.Context, endpoint string, payloads [][]byte, stream bool, log logr.Logger) []Result {
+	if stream {
+		// Use streaming mode; convert StreamingResults to Results for backward compatibility.
+		sResults := SendPayloadsStreaming(ctx, endpoint, payloads, log)
+		results := make([]Result, len(sResults))
+		for i, sr := range sResults {
+			results[i] = Result{
+				StatusCode:   sr.StatusCode,
+				ResponseBody: sr.ErrorBody,
+				Latency:      sr.TotalLatency,
+				Err:          sr.Err,
+			}
+		}
+		return results
+	}
 	results := make([]Result, 0, len(payloads))
 	for i, payload := range payloads {
 		log.Info("sending adversarial payload", "index", i, "size", len(payload))

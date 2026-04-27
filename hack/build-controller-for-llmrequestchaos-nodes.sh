@@ -8,8 +8,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-BUILD_TAG="v2.8.1-llmrequest-timeout300"
-RUN_TAG="v2.8.1-llmrequest"
+# BUILD_TAG: tag produced by `make image-chaos-mesh`. RUN_TAG: tag saved to tarball / used in Helm (override for new rollouts).
+BUILD_TAG="${LLMREQUEST_CONTROLLER_BUILD_TAG:-v2.8.1-llmrequest-timeout300}"
+RUN_TAG="${LLMREQUEST_CONTROLLER_TAG:-v2.8.1-llmrequest}"
 OUT="${1:-/tmp/chaos-controller-manager-llmrequest.tar}"
 
 make image-chaos-mesh "IMAGE_TAG=${BUILD_TAG}"

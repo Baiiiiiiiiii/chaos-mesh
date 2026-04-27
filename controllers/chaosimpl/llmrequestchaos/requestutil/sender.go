@@ -35,6 +35,13 @@ import (
 // Traffic via Gateway → InferencePool → EPP → CPU vLLM often exceeds 30s; keep this high enough for slow completions.
 const AdversarialHTTPClientTimeout = 300 * time.Second
 
+// Logging limits for controller observability (full bodies still not stored in CR status).
+const (
+	adversarialHTTPBodyReadLimit   = 65536 // max response bytes read for logging + Result.ResponseBody
+	adversarialRequestPreviewLen   = 2000  // chars in structured log requestPreview
+	adversarialResponsePreviewLen  = 8000  // chars in structured log responsePreview
+)
+
 // ChatMessage represents an OpenAI chat message.
 type ChatMessage struct {
 	Role    string      `json:"role"`
@@ -113,12 +120,13 @@ func SendRequest(ctx context.Context, endpoint string, body []byte, log logr.Log
 	}
 	defer resp.Body.Close()
 
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, adversarialHTTPBodyReadLimit))
 	log.Info("adversarial request sent",
 		"endpoint", endpoint,
 		"statusCode", resp.StatusCode,
 		"latency", latency,
-		"responsePreview", truncate(string(respBody), 200),
+		"requestPreview", truncate(string(body), adversarialRequestPreviewLen),
+		"responsePreview", truncate(string(respBody), adversarialResponsePreviewLen),
 	)
 	return Result{
 		StatusCode:   resp.StatusCode,
@@ -155,13 +163,14 @@ func SendStreamingRequest(ctx context.Context, endpoint string, body []byte, log
 
 	// If non-200, the response is not SSE — read as error body.
 	if resp.StatusCode != http.StatusOK {
-		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, adversarialHTTPBodyReadLimit))
 		lat := time.Since(start)
 		log.Info("streaming request error",
 			"endpoint", endpoint,
 			"statusCode", resp.StatusCode,
 			"latency", lat,
-			"responsePreview", truncate(string(errBody), 200),
+			"requestPreview", truncate(string(body), adversarialRequestPreviewLen),
+			"responsePreview", truncate(string(errBody), adversarialResponsePreviewLen),
 		)
 		return StreamingResult{
 			StatusCode:   resp.StatusCode,
